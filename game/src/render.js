@@ -57,7 +57,9 @@ export class NightDerbyRenderer {
     // ---- Lights: hemisphere base, 4 warm spot rigs, one low directional key.
     const hemi = new THREE.HemisphereLight(0x8fa8c8, 0x1d120b, 0.35);
     this.scene.add(hemi);
-    this.keyLight = new THREE.DirectionalLight(0xffc28a, 2.4);
+    // Warmer key than before (0xffc28a/2.4): deeper amber + a touch more
+    // punch for the eFootball warm pools, without lifting the pitch white.
+    this.keyLight = new THREE.DirectionalLight(0xffb168, 2.7);
     this.keyLight.castShadow = !this.lowfx;
     this.keyLight.shadow.mapSize.set(3072, 3072);
     this.keyLight.shadow.camera.left = -28;
@@ -75,7 +77,7 @@ export class NightDerbyRenderer {
       for (const sz of [-1, 1]) {
         // Intensity 220, not the spec's 950: with decay 1.2, 950 gives ~20x
         // at 25m and washes the pitch white. 220 gives warm pools of light.
-        const spot = new THREE.SpotLight(0xffd2a2, 220, 95, THREE.MathUtils.degToRad(32), 0.45, 1.2);
+        const spot = new THREE.SpotLight(0xffc98f, 240, 95, THREE.MathUtils.degToRad(32), 0.45, 1.2);
         spot.position.set(sx * (PITCH_L / 2 + 9), 18, sz * (PITCH_W / 2 + 9));
         spot.target.position.set(0, 0, 0);
         spot.castShadow = !this.lowfx;
@@ -94,6 +96,10 @@ export class NightDerbyRenderer {
     this.updateBlades = stadium.updateBlades;
 
     // ---- Players + ball. ----
+    // BALL_R = 0.11 m: a real ball is 22 cm across (player 1.78 m, ratio
+    // ~1:8). The old 0.34 m (68 cm, ~3x real) read as a beach ball.
+    const BALL_R = 0.11;
+    this.ballR = BALL_R;
     this.playerMeshes = sim.players.map((p) => {
       const m = buildPlayerMesh(p);
       this.scene.add(m.group);
@@ -101,15 +107,15 @@ export class NightDerbyRenderer {
     });
     const ballTex = ballTexture();
     this.ball = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 24, 18),
+      new THREE.SphereGeometry(BALL_R, 24, 18),
       new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.6 }),
     );
     this.ball.castShadow = true;
     this.scene.add(this.ball);
     this.ballSpin = new THREE.Vector3();
-    // Ball contact blob.
+    // Ball contact blob, scaled to the real ball (was 0.55x0.4 for the 0.34 ball).
     this.ballBlob = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.55, 0.4),
+      new THREE.PlaneGeometry(0.22, 0.16),
       new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, opacity: 0.28, depthWrite: false }),
     );
     this.ballBlob.rotation.x = -Math.PI / 2;
@@ -262,12 +268,12 @@ export class NightDerbyRenderer {
       animatePlayerMesh(mesh, p, this.time);
     }
     // Ball + spin + contact blob.
-    this.ball.position.set(sim.ball.x, 0.34, sim.ball.z);
+    this.ball.position.set(sim.ball.x, this.ballR, sim.ball.z);
     this.ballBlob.position.set(sim.ball.x, 0.006, sim.ball.z);
     const sp = Math.hypot(sim.ball.vx, sim.ball.vz);
     if (sp > 0.2) {
       const axis = new THREE.Vector3(-sim.ball.vz, 0, sim.ball.vx).normalize();
-      this.ball.rotateOnWorldAxis(axis, (sp / 0.34) * dt);
+      this.ball.rotateOnWorldAxis(axis, (sp / this.ballR) * dt);
     }
     // Confetti physics.
     if (this.confetti.visible) {
