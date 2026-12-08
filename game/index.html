@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>NIGHT DERBY — RIMBA FC vs GARUDA FC</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #05070d; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #fff; }
+  #app { position: fixed; inset: 0; }
+  #app canvas { display: block; width: 100%; height: 100%; }
+  /* Cinematic vignette + top gradient so the HUD floats on the picture. */
+  #vignette { position: fixed; inset: 0; pointer-events: none; z-index: 3;
+    background:
+      linear-gradient(to bottom, rgba(0,0,0,0.55), rgba(0,0,0,0) 18%, rgba(0,0,0,0) 82%, rgba(0,0,0,0.6)),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.5) 100%);
+  }
+  /* ---- Score bug: broadcast TV top bar ---- */
+  #scorebug { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5;
+    display: flex; align-items: stretch; gap: 0; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.55); font-weight: 700; letter-spacing: 0.04em; }
+  #scorebug .title { background: rgba(8,10,16,0.92); padding: 8px 14px; text-align: left; }
+  #scorebug .title b { display: block; font-size: 15px; color: #e8b400; letter-spacing: 0.14em; }
+  #scorebug .title span { font-size: 10px; font-weight: 600; color: #9aa3b2; letter-spacing: 0.18em; }
+  #scorebug .team { display: flex; align-items: center; padding: 0 12px; font-size: 15px; }
+  #scorebug .home { background: #d21f2e; }
+  #scorebug .away { background: #1c5fd6; }
+  #scorebug .score { background: rgba(8,10,16,0.95); display: flex; align-items: center; gap: 10px; padding: 0 12px; font-size: 17px; }
+  #scorebug .score #clock { font-size: 13px; color: #e8b400; font-variant-numeric: tabular-nums; }
+  #live { position: fixed; top: 16px; right: 18px; z-index: 5; display: flex; align-items: center; gap: 7px;
+    background: rgba(8,10,16,0.85); border: 1px solid rgba(255,255,255,0.16); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; }
+  #live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ff2d3f; box-shadow: 0 0 8px #ff2d3f; animation: pulse 1.4s infinite; }
+  #live.paused::before { background: #e8b400; box-shadow: 0 0 8px #e8b400; animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  /* ---- Goal banner ---- */
+  #goalbanner { position: fixed; left: 50%; top: 34%; transform: translate(-50%,-50%) scale(0.9); z-index: 6;
+    text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; }
+  #goalbanner.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  #goalbanner h1 { font-size: 92px; font-weight: 900; font-style: italic; letter-spacing: 0.02em; line-height: 1;
+    background: linear-gradient(180deg, #fff 20%, #ffd94a 55%, #ff7a1a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 4px 0 rgba(160,10,20,0.9)) drop-shadow(0 10px 26px rgba(0,0,0,0.7)); }
+  #goalbanner p { margin-top: 10px; font-size: 20px; font-weight: 800; letter-spacing: 0.28em; color: #fff;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.9); }
+  /* ---- Full-time panel ---- */
+  #fulltime { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 7; width: 430px;
+    background: rgba(10,13,22,0.94); border: 1px solid rgba(232,180,0,0.4); border-radius: 14px;
+    padding: 28px 30px 24px; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+  #fulltime.show { opacity: 1; pointer-events: auto; }
+  #fulltime h2 { font-size: 15px; letter-spacing: 0.5em; color: #e8b400; margin-bottom: 10px; }
+  #ftscore { font-size: 64px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #fulltime .vs { color: #9aa3b2; font-size: 13px; font-weight: 600; margin: 8px 0 16px; letter-spacing: 0.08em; }
+  #ftstats div { display: flex; justify-content: space-between; padding: 7px 2px; border-top: 1px solid rgba(255,255,255,0.09); font-size: 14px; }
+  #ftstats span { color: #9aa3b2; }
+  #ftscorers { margin-top: 12px; font-size: 13px; color: #d7dce4; line-height: 1.7; }
+  #again { margin-top: 18px; background: #e8b400; color: #111; border: 0; border-radius: 999px;
+    padding: 12px 26px; font-size: 14px; font-weight: 900; letter-spacing: 0.08em; cursor: pointer; }
+  #again:hover { background: #ffd94a; }
+  /* ---- Bottom hint + pause badge ---- */
+  #hint { position: fixed; left: 14px; bottom: 12px; z-index: 5; font-size: 12.5px; font-weight: 600;
+    color: rgba(255,255,255,0.85); text-shadow: 0 1px 6px rgba(0,0,0,0.9); }
+  #hint b { color: #e8b400; }
+  #paused { position: fixed; left: 50%; top: 16%; transform: translateX(-50%); z-index: 6; display: none;
+    background: rgba(8,10,16,0.9); border: 1px solid rgba(232,180,0,0.5); border-radius: 8px;
+    padding: 10px 18px; font-size: 14px; font-weight: 800; letter-spacing: 0.2em; }
+  #paused.show { display: block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+<div id="scorebug">
+  <div class="title"><b>NIGHT DERBY</b><span>STADION MALAM &bull; 5v5</span></div>
+  <div class="team home">RIMBA FC</div>
+  <div class="score"><span id="score">0 - 0</span><span id="clock">00:00</span></div>
+  <div class="team away">GARUDA FC</div>
+</div>
+<div id="live">LIVE</div>
+<div id="goalbanner"><h1>GOOOL!</h1><p id="goalsub">RIMBA FC &bull; #5</p></div>
+<div id="fulltime">
+  <h2>FULL-TIME</h2>
+  <div id="ftscore">0 - 0</div>
+  <div class="vs">RIMBA FC vs GARUDA FC</div>
+  <div id="ftstats"></div>
+  <div id="ftscorers"></div>
+  <button id="again">MAIN LAGI (R)</button>
+</div>
+<div id="paused">JEDA &mdash; TEKAN P</div>
+<div id="hint"><b>WASD / Panah</b> gerak &nbsp;&bull;&nbsp; <b>Spasi / Klik</b> tendang &nbsp;&bull;&nbsp; <b>Shift</b> sprint &nbsp;&bull;&nbsp; <b>P</b> jeda &nbsp;&bull;&nbsp; <b>R</b> ulang</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
