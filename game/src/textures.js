@@ -197,6 +197,46 @@ export function ledTexture(text) {
   return t;
 }
 
+// ------------------------------------------------------------------ skin ----
+// Skin with life: base tone + soft vertical gradient (lit top, warmer
+// shadowed bottom) + fine noise + a few faint blotches, so arms/legs/face
+// stop reading as one flat plastic orange. 128x128, seeded per tone.
+export function skinTexture(hex) {
+  const S = 128;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const base = `#${hex.toString(16).padStart(6, '0')}`;
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, S, S);
+  const rnd = mulberry(hex * 31 + 7);
+  // Soft vertical gradient: lighter toward the top, deeper/warmer at bottom.
+  const g = ctx.createLinearGradient(0, 0, 0, S);
+  g.addColorStop(0, 'rgba(255,235,210,0.16)');
+  g.addColorStop(0.55, 'rgba(255,235,210,0.02)');
+  g.addColorStop(1, 'rgba(90,40,15,0.20)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  // Faint blotches (slightly darker / redder patches).
+  for (let i = 0; i < 26; i++) {
+    const x = rnd() * S, y = rnd() * S, r = 6 + rnd() * 16;
+    const bg = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const dark = rnd() < 0.5;
+    bg.addColorStop(0, dark ? 'rgba(80,35,10,0.07)' : 'rgba(255,220,180,0.07)');
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // Fine grain so flat light does not look airbrushed.
+  for (let i = 0; i < 2600; i++) {
+    const v = rnd() < 0.5;
+    ctx.fillStyle = v ? `rgba(255,255,255,${rnd() * 0.05})` : `rgba(0,0,0,${rnd() * 0.05})`;
+    ctx.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // ----------------------------------------------------------------- ball ----
 // Panelled ball: white with dark pentagons + team-colour accents.
 export function ballTexture() {
