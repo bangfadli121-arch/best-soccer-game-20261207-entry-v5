@@ -8,7 +8,7 @@
 // so the thigh pivot is -0.05 and the boot -0.40, leaving the sole on the grass.
 
 import * as THREE from 'three';
-import { jerseyTexture, blobTexture, sockTexture } from './textures.js';
+import { jerseyTexture, blobTexture, sockTexture, skinTexture } from './textures.js';
 
 export const TEAM_STYLE = [
   { // RIMBA FC — red
@@ -59,7 +59,11 @@ function trapezoidTorso(mats) {
  */
 export function buildPlayerMesh(player) {
   const style = TEAM_STYLE[player.team];
-  const skin = std(player.skin, { roughness: 0.85 });
+  // Skin: textured (two-tone + grain) instead of one flat plastic colour,
+  // slightly less rough so the warm key light gives a soft sheen, not chalk.
+  const skin = new THREE.MeshStandardMaterial({
+    map: skinTexture(player.skin), roughness: 0.62, metalness: 0.02,
+  });
   const hairMat = std(player.hair, { roughness: 0.9 });
   const jerseyBack = new THREE.MeshStandardMaterial({
     map: jerseyTexture(player.team, player.number), roughness: 0.78, metalness: 0.04,
@@ -127,7 +131,16 @@ export function buildPlayerMesh(player) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), eyeMat);
     eye.position.set(s * 0.038, 0.015, 0.10);
     headG.add(eye);
+    // Eyebrow: thin dark bar above each eye, slight angle.
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.008, 0.012), eyeMat);
+    brow.position.set(s * 0.038, 0.045, 0.102);
+    brow.rotation.z = s * -0.12;
+    headG.add(brow);
   }
+  // Mouth: thin dark line under the nose.
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.007, 0.01), eyeMat);
+  mouth.position.set(0, -0.055, 0.10);
+  headG.add(mouth);
 
   // ---- Arms: shoulder pivot -> sleeve -> elbow pivot -> forearm -> hand ----
   function buildArm(side) {
